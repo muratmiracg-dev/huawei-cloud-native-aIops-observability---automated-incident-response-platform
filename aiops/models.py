@@ -1,6 +1,7 @@
 import math
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -16,6 +17,10 @@ class MetricSeries(BaseModel):
     metric: str
     values: list[float] = Field(min_length=12)
     timestamps: list[datetime] | None = None
+    # Which deviation is harmful. "up" for latency, errors, saturation and restarts; "down"
+    # for throughput or success rates; "both" when either way needs attention. Left unset,
+    # it is inferred from the metric name (see aiops.anomaly_detection.harmful_direction).
+    harmful_direction: Literal["up", "down", "both"] | None = None
 
 
 class Anomaly(BaseModel):

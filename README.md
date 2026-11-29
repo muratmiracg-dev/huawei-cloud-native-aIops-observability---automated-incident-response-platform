@@ -94,6 +94,10 @@ $$
 - Median and median absolute deviation resist outliers and make the statistical
   evidence human-readable.
 - Isolation Forest evaluates both signal value and rate of change.
+- Deviations count only in the harmful direction. Latency, error, saturation and
+  restart metrics alert when they rise; throughput and success metrics when they fall.
+  `harmful_direction` on a series overrides the name-based default, and `"both"` keeps
+  the symmetric check. A latency drop never opens an incident or triggers automation.
 - Deterministic random state makes demonstrations and tests reproducible.
 - Ranked root-cause hypotheses require correlated evidence; a single alert is
   not treated as causation.
