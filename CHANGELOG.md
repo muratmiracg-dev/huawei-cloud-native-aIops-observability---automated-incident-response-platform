@@ -6,6 +6,13 @@ All notable changes are documented in this file.
 
 ### Fixed
 
+- The anomaly detector scored deviations in both directions. A p95 latency that fell from
+  0.2 s to 0.01 s was rated CRITICAL, exactly like a spike, so an improvement could open an
+  incident and send it to the automation policy (rollback or restart). Each series now has
+  a harmful direction: inferred from the metric name (latency, errors, saturation and
+  restarts are bad when they rise; throughput and success rates when they fall) or set
+  with `harmful_direction`. A move in the benign direction scores zero on the robust
+  component and stays INFO.
 - Root-cause rules matched as soon as their metrics were present, whatever their anomaly
   scores, and confidence was the rule prior plus 0.2 x the mean score. Signals supplied to
   `POST /v1/analyze` with healthy catalog metrics (scores 0) therefore produced "Catalog

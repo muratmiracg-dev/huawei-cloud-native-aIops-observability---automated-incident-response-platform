@@ -6,6 +6,36 @@ from sklearn.ensemble import IsolationForest
 from aiops.models import Anomaly, MetricSeries, Severity
 from platform_core.metrics import ANOMALY_SCORE
 
+# Metric-name fragments whose increase is the failure mode, and whose decrease is. A latency
+# or error-rate drop is good news; it must not open an incident or trigger a rollback.
+_HARMFUL_WHEN_UP = (
+    "latency",
+    "error",
+    "failure",
+    "restart",
+    "utilization",
+    "saturation",
+    "cpu",
+    "memory",
+    "queue",
+    "timeout",
+    "lag",
+)
+_HARMFUL_WHEN_DOWN = ("throughput", "success", "availability", "requests_per", "rps")
+
+
+def harmful_direction(series: MetricSeries) -> str:
+    """Return "up", "down" or "both": the deviation that indicates a problem."""
+
+    if series.harmful_direction is not None:
+        return series.harmful_direction
+    name = series.metric.lower()
+    if any(fragment in name for fragment in _HARMFUL_WHEN_DOWN):
+        return "down"
+    if any(fragment in name for fragment in _HARMFUL_WHEN_UP):
+        return "up"
+    return "both"
+
 
 @dataclass(frozen=True)
 class DetectorConfig:
@@ -74,6 +104,15 @@ class HybridAnomalyDetector:
             raise ValueError("metric values must be finite")
 
         baseline, robust_z, robust_score = self._robust_score(values)
+        direction_of_harm = harmful_direction(series)
+        benign = (direction_of_harm == "up" and robust_z < 0) or (
+            direction_of_harm == "down" and robust_z > 0
+        )
+        if benign:
+            # An improvement is not an incident. Dropping the robust component caps the
+            # combined score at the isolation weight (0.35), below any warning threshold
+            # the configuration allows to matter in practice.
+            robust_score = 0.0
         isolation_score = self._isolation_score(values)
         combined = float(np.clip(0.65 * robust_score + 0.35 * isolation_score, 0, 1))
 
@@ -90,6 +129,8 @@ class HybridAnomalyDetector:
             f"Latest value is {abs(robust_z):.2f} robust deviations {direction} "
             f"the historical median; isolation score={isolation_score:.2f}."
         )
+        if benign:
+            explanation += f" Movement is in the non-harmful direction for {series.metric}."
         ANOMALY_SCORE.labels(service=series.service, metric=series.metric).set(combined)
         return Anomaly(
             service=series.service,

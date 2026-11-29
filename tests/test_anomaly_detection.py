@@ -75,3 +75,36 @@ def test_custom_threshold_changes_severity() -> None:
 def test_detector_rejects_unsafe_configuration(config: DetectorConfig) -> None:
     with pytest.raises(ValueError):
         HybridAnomalyDetector(config)
+
+
+def test_latency_improvement_does_not_open_an_incident() -> None:
+    # The mirror image of the critical spike above: p95 latency collapses from ~0.2 s to 0.01 s.
+    detector = HybridAnomalyDetector()
+    result = detector.detect(
+        MetricSeries(
+            service="orders-api",
+            metric="request_latency_p95",
+            values=[0.19, 0.2, 0.18, 0.21, 0.2, 0.22, 0.19, 0.2, 0.21, 0.2, 0.19, 0.01],
+        )
+    )
+    assert result.anomalous is False
+    assert result.severity is Severity.INFO
+    assert "non-harmful direction" in result.explanation
+
+
+def test_throughput_drop_is_harmful_and_explicit_direction_overrides_the_name() -> None:
+    detector = HybridAnomalyDetector()
+    values = [100.0, 102, 98, 101, 99, 100, 103, 97, 100, 101, 99, 5]
+    drop = detector.detect(
+        MetricSeries(service="orders-api", metric="throughput_rps", values=values)
+    )
+    assert drop.severity is Severity.CRITICAL
+    unusual_either_way = detector.detect(
+        MetricSeries(
+            service="orders-api",
+            metric="request_latency_p95",
+            values=[0.19, 0.2, 0.18, 0.21, 0.2, 0.22, 0.19, 0.2, 0.21, 0.2, 0.19, 0.01],
+            harmful_direction="both",
+        )
+    )
+    assert unusual_either_way.anomalous is True
