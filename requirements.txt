@@ -12,6 +12,6 @@ opentelemetry-exporter-otlp-proto-grpc==1.45.2
 opentelemetry-instrumentation-fastapi==0.66b2
 opentelemetry-instrumentation-httpx==0.66b2
 numpy==2.3.2
-scikit-learn==1.7.1
+scikit-learn==1.9.0
 PyYAML==6.0.2
 kubernetes==33.1.0
