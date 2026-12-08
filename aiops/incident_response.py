@@ -124,6 +124,10 @@ class CooldownRegistry:
         self._last_action[key] = now
         return True
 
+    def release(self, target: str, action: str) -> None:
+        """Forget the slot taken by ``allow`` when the action did not actually run."""
+        self._last_action.pop((target, action), None)
+
 
 class AuditWriter:
     def __init__(self, path: Path | None = None) -> None:
@@ -174,7 +178,24 @@ class IncidentOrchestrator:
             decision.reason = "Action blocked by cooldown guardrail."
             outcome = "cooldown"
         else:
-            outcome = self.executor(decision)
+            try:
+                outcome = self.executor(decision)
+            except Exception as error:
+                # A failed action changed nothing, so it must not hold the cooldown slot
+                # (that would block a retry for the whole window), and it must still be
+                # counted and written to the audit trail instead of escaping as a 500.
+                self.cooldowns.release(decision.target, decision.action)
+                decision.approved = False
+                decision.reason = f"Execution failed: {type(error).__name__}: {error}"
+                outcome = "failed"
+                LOGGER.exception(
+                    "Automation action failed",
+                    extra={
+                        "incident_id": decision.incident_id,
+                        "action": decision.action,
+                        "target": decision.target,
+                    },
+                )
 
         AUTOMATION_ACTIONS.labels(
             action=decision.action,

@@ -6,6 +6,14 @@ All notable changes are documented in this file.
 
 ### Fixed
 
+- When the automation executor raised (in active mode the Kubernetes executor raises on API
+  errors, targets outside its allow-list and actions it cannot run, such as `notify`), the
+  exception escaped `IncidentOrchestrator.handle`: `POST /v1/analyze` returned 500, nothing was
+  written to the audit log or counted in `aiops_automation_actions_total`, and the cooldown slot
+  stayed taken, so a retry was blocked for the full window although no change had been applied.
+  Failures are now recorded with outcome `failed` and the error in the decision reason, audited
+  and counted, and the cooldown slot is released. A new `AutomationActionFailed` alert (with a
+  `promtool` unit test) fires on any failed action.
 - The anomaly detector scored deviations in both directions. A p95 latency that fell from
   0.2 s to 0.01 s was rated CRITICAL, exactly like a spike, so an improvement could open an
   incident and send it to the automation policy (rollback or restart). Each series now has

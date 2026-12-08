@@ -125,3 +125,12 @@ groups:
           team: sre
         annotations:
           summary: "Repeated automation guardrail blocks"
+
+      - alert: AutomationActionFailed
+        expr: increase(aiops_automation_actions_total{outcome="failed"}[15m]) > 0
+        labels:
+          severity: warning
+          team: sre
+        annotations:
+          summary: "An approved automation action failed to execute"
+          description: "{{ $labels.action }} failed; the decision reason in the audit log holds the error."

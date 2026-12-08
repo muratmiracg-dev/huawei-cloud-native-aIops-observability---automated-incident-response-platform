@@ -70,3 +70,27 @@ tests:
               slo: availability
             exp_annotations:
               summary: "Slow SLO burn detected for catalog-api"
+
+  - name: a failed automation action alerts immediately
+    interval: 1m
+    input_series:
+      - series: 'aiops_automation_actions_total{action="scale",mode="active",outcome="failed"}'
+        values: '0 0 1 1 1'
+      - series: 'aiops_automation_actions_total{action="scale",mode="active",outcome="simulated"}'
+        values: '0 1 2 3 4'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: AutomationActionFailed
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: AutomationActionFailed
+        exp_alerts:
+          - exp_labels:
+              action: scale
+              mode: active
+              outcome: failed
+              severity: warning
+              team: sre
+            exp_annotations:
+              summary: "An approved automation action failed to execute"
+              description: "scale failed; the decision reason in the audit log holds the error."
