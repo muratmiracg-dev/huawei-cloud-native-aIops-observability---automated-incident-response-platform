@@ -195,3 +195,37 @@ def test_audit_writer_persists_decision(tmp_path) -> None:
     text = path.read_text(encoding="utf-8")
     assert '"incident_id": "INC-TEST"' in text
     assert '"outcome": "simulated"' in text
+
+
+def test_failed_execution_is_audited_and_does_not_hold_the_cooldown(tmp_path) -> None:
+    # In active mode the Kubernetes executor raises on API errors, non-allow-listed targets
+    # and actions it cannot run (e.g. "notify"). The exception used to escape handle():
+    # nothing was audited or counted, and the cooldown slot stayed taken for the full
+    # window although no action had been applied.
+    path = tmp_path / "audit.jsonl"
+    calls: list[str] = []
+
+    def executor(decision) -> str:
+        calls.append(decision.action)
+        if len(calls) == 1:
+            raise RuntimeError("kubernetes API unavailable")
+        return "executed"
+
+    orchestrator = IncidentOrchestrator(
+        mode="active",
+        cooldown_seconds=300,
+        executor=executor,
+        audit_writer=AuditWriter(path),
+    )
+    cause = "CPU saturation and insufficient replica capacity"
+    decision, outcome = orchestrator.handle(incident(cause=cause))
+
+    assert outcome == "failed"
+    assert decision.approved is False
+    assert "kubernetes API unavailable" in decision.reason
+    assert '"outcome": "failed"' in path.read_text(encoding="utf-8")
+
+    retry_decision, retry_outcome = orchestrator.handle(incident(cause=cause))
+    assert retry_outcome == "executed"
+    assert retry_decision.approved is True
+    assert calls == ["scale", "scale"]

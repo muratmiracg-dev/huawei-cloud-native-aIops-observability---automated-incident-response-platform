@@ -14,6 +14,7 @@ specific operator action. Dashboard-only signals should not page operators.
 | AvailabilitySLOBurnRateSlow | Service availability budget burn above 3x (1h) for 30 minutes | Warning | SRE handbook |
 | CriticalAIOpsAnomaly | Combined score above 0.78 | Critical | Related hypothesis |
 | AutomationRepeatedlyBlocked | More than 3 guardrail blocks in 15 minutes | Warning | Incident automation |
+| AutomationActionFailed | Any approved automation action failed to execute in 15 minutes (outcome `failed`) | Warning | Incident automation |
 
 ## Tuning
 
